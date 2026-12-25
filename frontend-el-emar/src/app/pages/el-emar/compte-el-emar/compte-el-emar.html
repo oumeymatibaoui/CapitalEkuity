@@ -1,0 +1,877 @@
+<div class="utilisateurs-page">
+
+    <header class="page-header">
+        <div>
+            <span class="eyebrow">Administration</span>
+
+            <h1>Utilisateurs internes</h1>
+
+            <p>
+                Organisez les équipes par département et attribuez leurs rôles d’accès.
+            </p>
+        </div>
+
+        <div class="header-actions">
+            <button class="btn btn-light" type="button" (click)="loadInitialData()" [disabled]="loading">
+        <i
+          class="ti ti-refresh"
+          [class.spin]="loading"
+        ></i>
+
+        Actualiser
+      </button>
+
+            <button class="btn btn-primary" type="button" (click)="openCreateModal()">
+        <i class="ti ti-user-plus"></i>
+        Nouvel utilisateur
+      </button>
+        </div>
+    </header>
+
+    <!-- MESSAGES -->
+
+    <div class="alert alert-error" *ngIf="pageError">
+        <i class="ti ti-alert-circle"></i>
+
+        <span>{{ pageError }}</span>
+
+        <button type="button" (click)="pageError = ''">
+      <i class="ti ti-x"></i>
+    </button>
+    </div>
+
+    <div class="alert alert-success" *ngIf="successMessage">
+        <i class="ti ti-circle-check"></i>
+
+        <span>{{ successMessage }}</span>
+
+        <button type="button" (click)="successMessage = ''">
+      <i class="ti ti-x"></i>
+    </button>
+    </div>
+
+    <!-- RÉSUMÉ -->
+
+    <section class="summary-bar">
+        <div>
+            <span class="summary-icon">
+        <i class="ti ti-users"></i>
+      </span>
+
+            <span>
+        <strong>{{ utilisateurs.length }}</strong>
+        utilisateurs internes
+      </span>
+        </div>
+
+        <div>
+            <span class="summary-dot active"></span>
+
+            <span>
+        <strong>{{ totalActiveUsers }}</strong>
+        comptes actifs
+      </span>
+        </div>
+
+        <div>
+            <span class="summary-dot inactive"></span>
+
+            <span>
+        <strong>
+          {{ utilisateurs.length - totalActiveUsers }}
+        </strong>
+
+        comptes inactifs
+      </span>
+        </div>
+    </section>
+
+    <!-- DÉPARTEMENTS -->
+
+    <section class="department-grid" aria-label="Départements">
+        <button type="button" class="department-card" *ngFor="
+        let department of departements;
+        trackBy: trackByDepartment
+      " [class.selected]="
+        selectedDepartment === department.code
+      " [attr.data-color]="department.couleur" (click)="selectDepartment(department.code)">
+      <span class="department-icon">
+        <i [class]="department.icon"></i>
+      </span>
+
+      <span class="department-content">
+        <span class="department-title">
+          <strong>
+            {{ department.libelle }}
+          </strong>
+
+          <span>
+            {{ getDepartmentCount(department.code) }}
+          </span>
+        </span>
+
+        <small>
+          {{ department.description }}
+        </small>
+
+        <em>
+          {{
+            getDepartmentActiveCount(
+              department.code
+            )
+          }}
+          actif(s)
+        </em>
+      </span>
+
+      <i
+        class="ti ti-chevron-right department-arrow"
+      ></i>
+    </button>
+    </section>
+
+    <!-- LISTE DU DÉPARTEMENT SÉLECTIONNÉ -->
+
+    <section class="users-panel">
+
+        <div class="panel-heading">
+            <div class="selected-department-title">
+                <span class="department-icon" [attr.data-color]="
+            selectedDepartmentView.couleur
+          ">
+          <i
+            [class]="selectedDepartmentView.icon"
+          ></i>
+        </span>
+
+                <div>
+                    <h2>
+                        Département {{ selectedDepartmentView.libelle }}
+                    </h2>
+
+                    <p>
+                        {{ displayedUsers.length }} utilisateur(s) affiché(s)
+                    </p>
+                </div>
+            </div>
+
+            <button class="btn btn-soft" type="button" (click)="
+          openCreateModal(selectedDepartment)
+        ">
+        <i class="ti ti-plus"></i>
+
+        Ajouter dans
+        {{ selectedDepartmentView.libelle }}
+      </button>
+        </div>
+
+        <!-- FILTRES -->
+
+        <div class="filters-bar">
+            <label class="search-box">
+        <i class="ti ti-search"></i>
+
+        <input
+          type="search"
+          placeholder="Rechercher par nom, email, fonction ou rôle..."
+          [value]="searchTerm"
+          (input)="onSearch($event)"
+        >
+      </label>
+
+            <select class="filter-select" [value]="selectedRoleFilter" (change)="onRoleFilter($event)">
+        <option value="ALL">
+          Tous les rôles
+        </option>
+
+        <option
+          *ngFor="
+            let role of roles;
+            trackBy: trackByRoleId
+          "
+          [value]="role.id"
+        >
+          {{ role.nomRole }}
+        </option>
+      </select>
+
+            <select class="filter-select" [value]="selectedStatusFilter" (change)="onStatusFilter($event)">
+        <option value="ALL">
+          Tous les statuts
+        </option>
+
+        <option value="ACTIVE">
+          Actifs
+        </option>
+
+        <option value="INACTIVE">
+          Inactifs
+        </option>
+      </select>
+
+            <button class="icon-button" type="button" title="Réinitialiser les filtres" (click)="clearFilters()">
+        <i class="ti ti-filter-off"></i>
+      </button>
+        </div>
+
+        <!-- CHARGEMENT -->
+
+        <div class="state-box" *ngIf="loading">
+            <i class="ti ti-loader-2 spin"></i>
+
+            <strong>
+        Chargement des utilisateurs...
+      </strong>
+        </div>
+
+        <!-- LISTE VIDE -->
+
+        <div class="state-box empty" *ngIf="
+        !loading &&
+        displayedUsers.length === 0
+      ">
+            <span>
+        <i class="ti ti-users-minus"></i>
+      </span>
+
+            <strong>
+        Aucun utilisateur trouvé
+      </strong>
+
+            <p>
+                Ajoutez un utilisateur dans ce département ou modifiez les filtres.
+            </p>
+
+            <button class="btn btn-primary" type="button" (click)="
+          openCreateModal(selectedDepartment)
+        ">
+        <i class="ti ti-user-plus"></i>
+        Ajouter un utilisateur
+      </button>
+        </div>
+
+        <!-- TABLEAU -->
+
+        <div class="table-wrapper" *ngIf="
+        !loading &&
+        displayedUsers.length > 0
+      ">
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th>Utilisateur</th>
+                        <th>Fonction</th>
+                        <th>Rôle attribué</th>
+                        <th>Statut</th>
+                        <th>Création</th>
+                        <th class="actions-column">
+                            Actions
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr *ngFor="
+              let user of displayedUsers;
+              trackBy: trackByUserId
+            ">
+                        <td>
+                            <div class="user-identity">
+                                <span class="avatar">
+                  {{
+                    (
+                      user.nom ||
+                      user.email ||
+                      'U'
+                    )
+                    .charAt(0)
+                    .toUpperCase()
+                  }}
+                </span>
+
+                                <span>
+                  <strong>
+                    {{ user.nom || '-' }}
+                  </strong>
+
+                  <small>
+                    {{ user.email || '-' }}
+                  </small>
+                </span>
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="function-value">
+                {{
+                  user.fonction ||
+                  'Non renseignée'
+                }}
+              </span>
+                        </td>
+
+                        <td>
+                            <span class="role-pill">
+                <i class="ti ti-shield-check"></i>
+
+                {{ getRoleName(user) }}
+              </span>
+                        </td>
+
+                        <td>
+                            <span class="status-pill" [class.active]="
+                  user.actif === true
+                ">
+                <span></span> {{ user.actif === true ? 'Actif' : 'Inactif' }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ formatDate(user.createdAt) }}
+                        </td>
+
+                        <td class="actions-column">
+                            <div class="row-actions">
+
+                                <button type="button" title="Modifier" (click)="openEditModal(user)">
+                  <i class="ti ti-pencil"></i>
+                </button>
+
+                                <button type="button" [title]="
+                    user.actif === true
+                      ? 'Désactiver'
+                      : 'Activer'
+                  " (click)="toggleActif(user)">
+                  <i
+                    [class]="
+                      user.actif === true
+                        ? 'ti ti-user-off'
+                        : 'ti ti-user-check'
+                    "
+                  ></i>
+                </button>
+
+                                <button type="button" class="danger" title="Supprimer" [disabled]="isCurrentUser(user)" (click)="openDeleteModal(user)">
+                  <i
+                    [class]="
+                      isCurrentUser(user)
+                        ? 'ti ti-lock'
+                        : 'ti ti-trash'
+                    "
+                  ></i>
+                </button>
+
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+</div>
+
+<!-- =====================================================
+     MODALE CRÉATION / MODIFICATION
+===================================================== -->
+
+<div class="modal-overlay" *ngIf="showUserModal" (click)="closeUserModal()">
+    <div class="user-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-header">
+            <div>
+                <span class="eyebrow">
+          {{
+            modalMode === 'CREATE'
+              ? 'Nouveau compte'
+              : 'Modifier le compte'
+          }}
+        </span>
+
+                <h2>
+                    {{ modalMode === 'CREATE' ? 'Créer un utilisateur interne' : 'Informations et affectation' }}
+                </h2>
+
+                <p>
+                    Identité, département et rôle sont gérés au même endroit.
+                </p>
+            </div>
+
+            <button class="modal-close" type="button" [disabled]="saving" (click)="closeUserModal()">
+        <i class="ti ti-x"></i>
+      </button>
+        </header>
+
+        <form [formGroup]="userForm" (ngSubmit)="saveUser()">
+            <div class="modal-body">
+
+                <div class="alert alert-error" *ngIf="modalError">
+                    <i class="ti ti-alert-circle"></i>
+                    <span>{{ modalError }}</span>
+                </div>
+
+                <!-- 1. IDENTITÉ -->
+
+                <section class="form-section">
+                    <div class="section-title">
+                        <span>1</span>
+
+                        <div>
+                            <h3>Informations personnelles</h3>
+
+                            <p>
+                                Informations visibles dans la plateforme.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+
+                        <label class="field">
+              <span>
+                Nom complet <em>*</em>
+              </span>
+
+              <input
+                class="form-control"
+                type="text"
+                formControlName="nom"
+                placeholder="Ex. Ahmed Ben Ali"
+              >
+
+              <small
+                class="field-error"
+                *ngIf="hasError('nom', 'required')"
+              >
+                Le nom est obligatoire.
+              </small>
+            </label>
+
+                        <label class="field">
+              <span>
+                Adresse email <em>*</em>
+              </span>
+
+              <input
+                class="form-control"
+                type="email"
+                formControlName="email"
+                placeholder="nom@elemar.tn"
+              >
+
+              <small
+                class="field-error"
+                *ngIf="hasError('email', 'required')"
+              >
+                L’email est obligatoire.
+              </small>
+
+              <small
+                class="field-error"
+                *ngIf="hasError('email', 'email')"
+              >
+                Adresse email invalide.
+              </small>
+            </label>
+
+                        <label class="field full">
+              <span>Fonction</span>
+
+              <input
+                class="form-control"
+                type="text"
+                formControlName="fonction"
+                placeholder="Ex. Responsable des achats"
+              >
+            </label>
+
+                    </div>
+                </section>
+
+                <!-- 2. DÉPARTEMENT -->
+
+                <section class="form-section">
+                    <div class="section-title">
+                        <span>2</span>
+
+                        <div>
+                            <h3>Affectation</h3>
+
+                            <p>
+                                Le type utilisateur représente directement le département.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="choice-grid">
+                        <label class="department-choice" *ngFor="
+                let department of departements;
+                trackBy: trackByDepartment
+              " [class.selected]="
+                userForm
+                  .get('typeUtilisateur')
+                  ?.value === department.code
+              ">
+              <input
+                type="radio"
+                formControlName="typeUtilisateur"
+                [value]="department.code"
+              >
+
+              <span
+                class="department-icon"
+                [attr.data-color]="department.couleur"
+              >
+                <i [class]="department.icon"></i>
+              </span>
+
+              <span>
+                <strong>
+                  {{ department.libelle }}
+                </strong>
+
+                <small>
+                  {{ department.code }}
+                </small>
+              </span>
+
+              <i
+                class="ti ti-circle-check check-icon"
+              ></i>
+            </label>
+                    </div>
+                </section>
+
+                <!-- 3. RÔLE -->
+
+                <section class="form-section">
+                    <div class="section-title">
+                        <span>3</span>
+
+                        <div>
+                            <h3>Rôle et autorisations</h3>
+
+                            <p>
+                                Le compte hérite des accès configurés pour le rôle.
+                            </p>
+                        </div>
+                    </div>
+
+                    <label class="field full">
+            <span>
+              Rôle <em>*</em>
+            </span>
+
+            <select
+              class="form-control"
+              formControlName="roleId"
+              (change)="onRoleChange()"
+              [disabled]="loadingRoles"
+            >
+              <option [ngValue]="null">
+                Sélectionner un rôle
+              </option>
+
+              <option
+                *ngFor="
+                  let role of roles;
+                  trackBy: trackByRoleId
+                "
+                [ngValue]="role.id"
+              >
+                {{ role.nomRole }}
+              </option>
+            </select>
+
+            <small
+              class="field-error"
+              *ngIf="hasError('roleId', 'required')"
+            >
+              Le rôle est obligatoire.
+            </small>
+          </label>
+
+                    <!-- APERÇU DES ACCÈS -->
+
+                    <div class="role-preview" *ngIf="selectedRole">
+                        <div class="preview-header">
+                            <div>
+                                <span class="role-logo">
+                  <i class="ti ti-shield-check"></i>
+                </span>
+
+                                <span>
+                  <strong>
+                    {{ selectedRole.nomRole }}
+                  </strong>
+
+                  <small>
+                    {{
+                      selectedRole.description ||
+                      'Autorisations héritées de la configuration du rôle.'
+                    }}
+                  </small>
+                </span>
+                            </div>
+
+                            <div class="preview-counts" *ngIf="!loadingRolePreview">
+                                <span>
+                  {{ previewModuleCount }} page(s)
+                </span>
+
+                                <span>
+                  {{ rolePreviewCategories.length }}
+                  catégorie(s)
+                </span>
+                            </div>
+                        </div>
+
+                        <div class="preview-loading" *ngIf="loadingRolePreview">
+                            <i class="ti ti-loader-2 spin"></i> Chargement des accès...
+                        </div>
+
+                        <div class="preview-error" *ngIf="rolePreviewError">
+                            {{ rolePreviewError }}
+                        </div>
+
+                        <div class="preview-columns" *ngIf="
+                !loadingRolePreview &&
+                !rolePreviewError
+              ">
+                            <div>
+                                <h4>Pages autorisées</h4>
+
+                                <ng-container *ngFor="
+                    let group of rolePreviewGroups
+                  ">
+                                    <small class="group-name">
+                    {{ group.groupe }}
+                  </small>
+
+                                    <span class="access-item" *ngFor="
+                      let module of group.modules;
+                      trackBy: trackByModuleId
+                    ">
+                    <i class="ti ti-check"></i>
+                    {{ module.libelle }}
+                  </span>
+                                </ng-container>
+
+                                <p class="no-access" *ngIf="
+                    rolePreviewGroups.length === 0
+                  ">
+                                    Aucune page autorisée.
+                                </p>
+                            </div>
+
+                            <div>
+                                <h4>Catégories autorisées</h4>
+
+                                <span class="access-item" *ngFor="
+                    let category
+                    of rolePreviewCategories;
+                    trackBy: trackByCategoryId
+                  ">
+                  <i class="ti ti-check"></i>
+
+                  {{
+                    category.typeIntervenantLibelle
+                  }}
+                  ·
+                  {{
+                    category.lotNom || 'Commun'
+                  }}
+                  ·
+                  {{ category.libelle }}
+                </span>
+
+                                <p class="no-access" *ngIf="
+                    rolePreviewCategories.length === 0
+                  ">
+                                    Aucune catégorie autorisée.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. CONNEXION -->
+
+                <section class="form-section">
+                    <div class="section-title">
+                        <span>4</span>
+
+                        <div>
+                            <h3>
+                                {{ modalMode === 'CREATE' ? 'Connexion' : 'État du compte' }}
+                            </h3>
+
+                            <p>
+                                {{ modalMode === 'CREATE' ? 'Définissez le mot de passe temporaire.' : 'Autorisez ou bloquez la connexion.' }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <label class="field full" *ngIf="modalMode === 'CREATE'">
+            <span>
+              Mot de passe temporaire <em>*</em>
+            </span>
+
+            <input
+              class="form-control"
+              type="password"
+              formControlName="motDePasse"
+              autocomplete="new-password"
+              placeholder="Minimum 8 caractères"
+            >
+
+            <small class="field-hint">
+              L’utilisateur pourra le modifier
+              depuis son compte.
+            </small>
+
+            <small
+              class="field-error"
+              *ngIf="
+                hasError(
+                  'motDePasse',
+                  'required'
+                )
+              "
+            >
+              Le mot de passe est obligatoire.
+            </small>
+
+            <small
+              class="field-error"
+              *ngIf="
+                hasError(
+                  'motDePasse',
+                  'minlength'
+                )
+              "
+            >
+              Minimum 8 caractères.
+            </small>
+          </label>
+
+                    <label class="status-switch" *ngIf="modalMode === 'EDIT'">
+            <span>
+              <strong>Compte actif</strong>
+
+              <small>
+                L’utilisateur peut se connecter
+                et utiliser ses autorisations.
+              </small>
+            </span>
+
+            <input
+              type="checkbox"
+              formControlName="actif"
+            >
+          </label>
+                </section>
+            </div>
+
+            <footer class="modal-footer">
+                <button class="btn btn-light" type="button" [disabled]="saving" (click)="closeUserModal()">
+          Annuler
+        </button>
+
+                <button class="btn btn-primary" type="submit" [disabled]="saving || loadingRoles || loadingRolePreview">
+          <i
+            [class]="
+              saving
+                ? 'ti ti-loader-2 spin'
+                : (
+                    modalMode === 'CREATE'
+                      ? 'ti ti-user-plus'
+                      : 'ti ti-device-floppy'
+                  )
+            "
+          ></i>
+
+          {{
+            saving
+              ? (
+                  savingStep ||
+                  'Enregistrement...'
+                )
+              : (
+                  modalMode === 'CREATE'
+                    ? 'Créer le compte'
+                    : 'Enregistrer'
+                )
+          }}
+        </button>
+            </footer>
+        </form>
+    </div>
+</div>
+
+<!-- =====================================================
+     MODALE SUPPRESSION
+===================================================== -->
+
+<div class="modal-overlay" *ngIf="showDeleteModal" (click)="closeDeleteModal()">
+    <div class="delete-modal" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <span class="delete-icon">
+      <i class="ti ti-trash"></i>
+    </span>
+
+        <h2>Supprimer le compte ?</h2>
+
+        <p>
+            Le compte de
+            <strong>
+        {{
+          userToDelete?.nom ||
+          userToDelete?.email
+        }}
+      </strong> sera supprimé définitivement. S’il possède des données liées, désactivez-le plutôt.
+        </p>
+
+        <div class="delete-details" *ngIf="userToDelete">
+            <span>
+        <small>Département</small>
+
+        <strong>
+          {{
+            getDepartmentLabel(
+              userToDelete.typeUtilisateur
+            )
+          }}
+        </strong>
+      </span>
+
+            <span>
+        <small>Rôle</small>
+
+        <strong>
+          {{ getRoleName(userToDelete) }}
+        </strong>
+      </span>
+        </div>
+
+        <div class="delete-actions">
+            <button class="btn btn-light" type="button" [disabled]="deleting" (click)="closeDeleteModal()">
+        Annuler
+      </button>
+
+            <button class="btn btn-danger" type="button" [disabled]="deleting" (click)="confirmDelete()">
+        <i
+          [class]="
+            deleting
+              ? 'ti ti-loader-2 spin'
+              : 'ti ti-trash'
+          "
+        ></i>
+
+        {{
+          deleting
+            ? 'Suppression...'
+            : 'Supprimer'
+        }}
+      </button>
+        </div>
+    </div>
+</div>

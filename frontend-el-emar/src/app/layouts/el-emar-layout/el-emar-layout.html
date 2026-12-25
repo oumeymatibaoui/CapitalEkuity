@@ -1,0 +1,17 @@
+<div class="el-emar-layout" [class.sidebar-collapsed]="sidebarCollapsed">
+
+    <app-sidebar (collapsedChange)="
+      onSidebarCollapsedChange($event)
+    "></app-sidebar>
+
+    <div class="layout-main">
+
+        <app-topbar title="Plateforme El Emar" subtitle="Gestion de la qualification des intervenants"></app-topbar>
+
+        <main class="layout-content">
+            <router-outlet></router-outlet>
+        </main>
+
+    </div>
+
+</div>
